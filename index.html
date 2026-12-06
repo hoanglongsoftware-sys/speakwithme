@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tiếng nói của em</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6fb;color:#132841;font:1rem/1.5 "Segoe UI",sans-serif}header{background:#132841;color:white}header div,main{max-width:960px;margin:auto;padding:1rem}header div{display:flex;gap:.5rem 2rem;justify-content:space-between;align-items:center;flex-wrap:wrap}header strong{font-size:1.35rem}h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:1rem 0 .3rem}p{margin:.25rem 0 1rem}button,input,select{font:inherit}button{cursor:pointer;border:1px solid #8095ac;border-radius:.7rem;min-height:44px;padding:.5rem .9rem;background:white;color:inherit;font-weight:600}button[aria-selected=true],button[aria-pressed=true],.primary{background:#1758a0;color:white;border-color:#1758a0}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a65100;outline-offset:3px}nav,.actions,.filters{display:flex;flex-wrap:wrap;gap:.55rem}nav button{color:#132841}.filters{margin:1rem 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:.75rem}.card{min-height:115px;background:#e1eeff;border-color:#9fb9d5;font-size:1.15rem}.card:nth-child(3n+2){background:#ffeeda;border-color:#ddbc94}.card:nth-child(3n){background:#dcf3f5;border-color:#97c5cb}.emoji{display:block;font-size:2.25rem}.panel{background:white;border:1px solid #c9d8e7;padding:1rem;border-radius:1rem;margin:1rem 0}.sentence{font-size:1.45rem;font-weight:700;overflow-wrap:anywhere}.muted{color:#425972}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:.8rem}label{display:grid;gap:.3rem;font-weight:600}input,select{width:100%;min-height:44px;padding:.5rem .65rem;border:1px solid #8095ac;border-radius:.55rem;color:inherit;background:white}form .actions{grid-column:1/-1}.list{padding:0;list-style:none}.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;border-top:1px solid #d7e1eb;padding:.6rem 0}.row span{overflow-wrap:anywhere}[hidden]{display:none!important}
+</style></head>
+<body><header><div><strong>Tiếng nói của em</strong><nav aria-label="Chế độ sử dụng"><button id="boardTab" aria-pressed="true">Bảng giao tiếp</button><button id="manageTab" aria-pressed="false">Quản lý bộ thẻ</button></nav></div></header>
+<main>
+<section id="board"><h1>Bảng giao tiếp của em</h1><p class="muted">Chọn hình để tạo câu, rồi bấm Phát câu.</p><div class="panel"><strong>Câu của em</strong><p id="sentence" class="sentence" aria-live="polite"></p><div class="actions"><button id="play" class="primary">Phát câu</button><button id="undo">Xóa thẻ cuối</button><button id="clear">Xóa câu</button></div><p id="voiceStatus" role="status"></p></div><div id="filters" class="filters" aria-label="Chủ đề"></div><div id="cards" class="cards"></div></section>
+<section id="manage" hidden><h1>Quản lý bộ thẻ</h1><p class="muted">Bộ thẻ được lưu trong trình duyệt trên thiết bị này.</p><div class="panel"><h2 id="editorTitle">Thêm thẻ</h2><form id="editor"><label>Tên thẻ<input name="label" maxlength="45" required></label><label>Biểu tượng <input name="icon" maxlength="12" placeholder="Ví dụ 💧"></label><label>Từ hoặc câu đọc<input name="spoken" maxlength="100" required></label><label>Chủ đề<select name="group"></select></label><div class="actions"><button class="primary" type="submit">Lưu thẻ</button><button id="cancel" type="button" hidden>Hủy chỉnh sửa</button></div></form><p id="saveStatus" role="status"></p></div><h2>Thẻ hiện có</h2><ul id="list" class="list"></ul></section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const groups=['Ghép câu','Nhu cầu','Cảm xúc','Hoạt động'];
+const defaults=[
+ ['Con','🙋','Con',0],['Muốn','💭','muốn',0],['Không muốn','✋','không muốn',0],
+ ['Uống nước','💧','uống nước',1],['Ăn cơm','🍚','ăn cơm',1],['Đi vệ sinh','🚻','đi vệ sinh',1],['Cần giúp đỡ','🤝','Con cần giúp đỡ',1],
+ ['Con vui','😊','Con vui',2],['Con buồn','😢','Con buồn',2],['Con thấy đau','🩹','Con thấy đau',2],['Con mệt','😴','Con mệt',2],
+ ['Đọc sách','📖','đọc sách',3],['Vẽ tranh','🎨','vẽ tranh',3],['Đi chơi','🛝','đi chơi',3]
+].map(([label,icon,spoken,group],id)=>({id:String(id),label,icon,spoken,group}));
+const storageKey='tiengnoicuaem.cards.v1';
+let cards=defaults, sentence=[], filter=-1, editing=null, utterance=null;
+try {
+ const saved=JSON.parse(localStorage.getItem(storageKey));
+ if(Array.isArray(saved)&&saved.every(c=>c&&typeof c.id==='string'&&typeof c.label==='string'&&typeof c.icon==='string'&&typeof c.spoken==='string'&&Number.isInteger(c.group)&&groups[c.group])) cards=saved;
+} catch {}
+function button(label,handler){
+ const item=document.createElement('button');
+ item.type='button';
+ item.textContent=label;
+ item.addEventListener('click',handler);
+ return item;
+}
+function show(managing){
+ $('board').hidden=managing;
+ $('manage').hidden=!managing;
+ $('boardTab').setAttribute('aria-pressed',String(!managing));
+ $('manageTab').setAttribute('aria-pressed',String(managing));
+}
+$('boardTab').onclick=()=>show(false);
+$('manageTab').onclick=()=>show(true);
+function phrase(){
+ const value=sentence.map(card=>card.spoken).join(' ').trim();
+ return value ? value[0].toLocaleUpperCase('vi')+value.slice(1) : '';
+}
+function updateSentence(){
+ $('sentence').textContent=phrase()||'Chưa có thẻ nào';
+ for(const id of ['play','undo','clear']) $(id).disabled=!sentence.length;
+ $('voiceStatus').textContent='';
+}
+function renderCards(){
+ const filterButtons=['Tất cả',...groups].map((name,index)=>{
+  const item=button(name,()=>{filter=index-1;renderCards();$('filters').children[index].focus();});
+  item.setAttribute('aria-pressed',String(index-1===filter));
+  return item;
+ });
+ $('filters').replaceChildren(...filterButtons);
+ const visible=cards.filter(c=>filter===-1||c.group===filter);
+ $('cards').replaceChildren(...visible.map(card=>{
+  const item=button(card.label,()=>{sentence.push(card);updateSentence();});
+  item.className='card';
+  const emoji=document.createElement('span');
+  emoji.className='emoji';
+  emoji.setAttribute('aria-hidden','true');
+  emoji.textContent=card.icon||'💬';
+  item.prepend(emoji);
+  return item;
+ }));
+ if(!visible.length) $('cards').textContent='Chủ đề này chưa có thẻ.';
+}
+$('undo').onclick=()=>{sentence.pop();updateSentence();};
+$('clear').onclick=()=>{sentence=[];updateSentence();};
+$('play').onclick=()=>{
+ const synth=window.speechSynthesis;
+ if(!synth||typeof SpeechSynthesisUtterance==='undefined'){
+  $('voiceStatus').textContent='Trình duyệt này chưa hỗ trợ đọc câu.';return;
+ }
+ const voices=synth.getVoices();
+ const voice=voices.find(v=>/^vi(?:[-_]|$)/i.test(v.lang));
+ if(voices.length&&!voice){
+  $('voiceStatus').textContent='Thiết bị chưa có giọng tiếng Việt. Bạn vẫn có thể đọc câu trên màn hình.';return;
+ }
+ synth.cancel();
+ utterance=new SpeechSynthesisUtterance(phrase());
+ utterance.lang='vi-VN';
+ utterance.rate=.85;
+ if(voice) utterance.voice=voice;
+ utterance.onerror=event=>{
+  if(event.error!=='interrupted'&&event.error!=='canceled') $('voiceStatus').textContent='Chưa phát được câu. Hãy kiểm tra giọng tiếng Việt trên thiết bị.';
+ };
+ $('voiceStatus').textContent='';
+ synth.speak(utterance);
+};
+const editor=$('editor');
+const fields=editor.elements;
+groups.forEach((name,index)=>fields.group.add(new Option(name,index)));
+function resetEditor(){
+ editing=null;editor.reset();$('cancel').hidden=true;$('editorTitle').textContent='Thêm thẻ';
+}
+function edit(card){
+ editing=card.id;
+ for(const name of ['label','icon','spoken','group']) fields[name].value=card[name];
+ $('editorTitle').textContent='Chỉnh sửa thẻ';
+ $('cancel').hidden=false;
+ $('saveStatus').textContent='';
+ fields.label.focus();
+}
+function save(next){
+ try {localStorage.setItem(storageKey,JSON.stringify(next));}
+ catch { $('saveStatus').textContent='Không lưu được bộ thẻ. Hãy kiểm tra quyền lưu dữ liệu của trình duyệt.';return false; }
+ cards=next;
+ renderCards();
+ renderList();
+ return true;
+}
+function renderList(){
+ $('list').replaceChildren(...cards.map(card=>{
+  const row=document.createElement('li');
+  row.className='row';
+  const name=document.createElement('span');
+  name.textContent=(card.icon?card.icon+' ':'')+card.label+' · '+groups[card.group];
+  const actions=document.createElement('div');
+  actions.className='actions';
+  const change=button('Sửa',()=>edit(card));
+  change.setAttribute('aria-label','Sửa thẻ '+card.label);
+  const remove=button('Xóa',()=>{
+   if(confirm('Xóa thẻ “'+card.label+'”?')&&save(cards.filter(c=>c.id!==card.id))){
+    if(editing===card.id) resetEditor();
+    $('saveStatus').textContent='Đã xóa thẻ.';
+    fields.label.focus();
+   }
+  });
+  remove.setAttribute('aria-label','Xóa thẻ '+card.label);
+  actions.append(change,remove);
+  row.append(name,actions);
+  return row;
+ }));
+}
+$('cancel').onclick=()=>{resetEditor();fields.label.focus();};
+editor.onsubmit=event=>{
+ event.preventDefault();
+ const label=fields.label.value.trim(), spoken=fields.spoken.value.trim();
+ if(!label||!spoken){$('saveStatus').textContent='Nhập tên thẻ và nội dung đọc.';return;}
+ const card={id:editing||String(Date.now())+'-'+Math.random().toString(36).slice(2),label,spoken,icon:fields.icon.value.trim(),group:Number(fields.group.value)};
+ const next=editing?cards.map(previous=>previous.id===editing?card:previous):[...cards,card];
+ if(save(next)){resetEditor();$('saveStatus').textContent='Đã lưu thẻ.';fields.label.focus();}
+};
+updateSentence();renderCards();renderList();
+</script></body></html>
