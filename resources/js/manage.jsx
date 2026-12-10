@@ -1,23 +1,22 @@
 import {useState} from 'react';
-import {api,fields,roles,Metric} from './app.jsx';
+import {api,fields,roles,Metric} from './shared';
 
-const states = {pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần sửa'};
-function CardEditor({cards,categories,child,run,load,busy}){
+const states = {pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần sửa',local:'Trên thiết bị'};
+function CardEditor({cards,categories,child,run,load,busy,guest}){
     const [edit,setEdit] = useState(null);
     return <>
         <section className="panel"><h2>{edit ? 'Sửa thẻ giao tiếp' : 'Tạo thẻ giao tiếp'}</h2>
             <form className="grid" key={edit?.id || 'new'} onSubmit={event => {
                 event.preventDefault();const form = event.currentTarget;const data = new FormData(form);
                 if(child)data.set('child_id',child);
-                run(async () => {await api('cards'+(edit ? '/'+edit.id : ''),'POST',data);form.reset();setEdit(null);await load();},'Đã gửi thẻ để duyệt.');
+                run(async () => {await api('cards'+(edit ? '/'+edit.id : ''),'POST',data);form.reset();setEdit(null);await load();},guest ? 'Đã lưu thẻ trên thiết bị.' : 'Đã gửi thẻ để duyệt.');
             }}>
                 <label>Tên thẻ<input name="label" defaultValue={edit?.label} maxLength="60" required/></label>
                 <label>Từ hoặc câu đọc<input name="spoken" defaultValue={edit?.spoken} maxLength="160" required/></label>
                 <label>Danh mục<select name="category_id" defaultValue={edit?.category_id} required>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>Biểu tượng<input name="icon" defaultValue={edit?.icon || '💬'} maxLength="16" required/></label>
-                <label>Ảnh (JPG, PNG, WebP)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"/></label>
-                <label>Âm thanh (MP3, WAV, OGG, M4A)<input type="file" name="audio" accept=".mp3,.wav,.ogg,.m4a"/></label>
-                <div className="actions"><button className="primary" disabled={busy || !categories.length}>Gửi duyệt</button>{edit && <button type="button" onClick={() => setEdit(null)}>Hủy sửa</button>}</div>
+                {guest ? <p>Thẻ chữ và biểu tượng lưu trên thiết bị. Đăng nhập để tải ảnh/âm thanh và gửi thẻ duyệt.</p> : <><label>Ảnh (JPG, PNG, WebP)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"/></label><label>Âm thanh (MP3, WAV, OGG, M4A)<input type="file" name="audio" accept=".mp3,.wav,.ogg,.m4a"/></label></>}
+                <div className="actions"><button className="primary" disabled={busy || !categories.length}>{guest ? 'Lưu trên thiết bị' : 'Gửi duyệt'}</button>{edit && <button type="button" onClick={() => setEdit(null)}>Hủy sửa</button>}</div>
             </form>
         </section>
         {!!cards.length && <section className="panel"><h2>Thẻ đã tạo</h2><ul className="rows">{cards.map(card => <li key={card.id}><span>{card.icon} {card.label} · {states[card.status]}{card.review_note && ' · '+card.review_note}</span><button onClick={() => setEdit(card)}>Sửa thẻ</button></li>)}</ul></section>}
@@ -44,7 +43,7 @@ export function Manage({data,child,profile,run,load,busy}){
                 <button disabled={busy}>Cập nhật quyền</button>
             </form>
         </section>}
-        {profile && <CardEditor cards={data.ownCards} categories={data.categories} {...{child,run,load,busy}}/>}
+        {profile && <CardEditor guest={data.user.role === 'guest'} cards={data.ownCards} categories={data.categories} {...{child,run,load,busy}}/>}
     </>;
 }
 

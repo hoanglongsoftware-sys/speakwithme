@@ -8,6 +8,51 @@ use Illuminate\Validation\Rule;
 
 class SpeakController extends Controller
 {
+    public function register(Request $r)
+    {
+        $input = $r->validate([
+            'name' => 'required|string|max:100',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:12|max:72|confirmed',
+            'role' => 'required|in:parent,teacher',
+        ]);
+        $id = DB::table('users')->insertGetId([
+            'name' => $input['name'], 'email' => $input['email'],
+            'password' => Hash::make($input['password']), 'role' => $input['role'], 'active' => true,
+        ]);
+        Auth::loginUsingId($id);
+        $r->session()->regenerate();
+
+        return response()->json(['token' => csrf_token()], 201);
+    }
+
+    public function publicWorkspace(Request $r)
+    {
+        if ($r->user()) {
+            return $this->workspace($r);
+        }
+        return [
+            'guest' => true,
+            'categories' => DB::table('categories')->orderBy('id')->get(),
+            'cards' => $this->visibleCards(null)->orderBy('id')
+                ->get(['id', 'category_id', 'label', 'spoken', 'icon', 'image', 'audio'])
+                ->map($this->cardView(...)),
+            'lessons' => $this->lessons()->where('published', true)->orderBy('id')
+                ->get(['id', 'title', 'prompt', 'choices'])->map(function ($lesson) {
+                    $lesson->choices = json_decode($lesson->choices);
+                    return $lesson;
+                }),
+        ];
+    }
+
+    public function publicAttempt(Request $r, int $lesson)
+    {
+        $item = $this->lessons()->where('id', $lesson)->where('published', true)->first();
+        abort_unless($item, 404);
+        $input = $r->validate(['answer' => 'required|integer|min:0|max:'.(count(json_decode($item->choices)) - 1)]);
+        return ['correct' => (int) $item->answer === (int) $input['answer']];
+    }
+
     public function login(Request $r)
     {
         $input = $r->validate(['email' => 'required|email|max:255', 'password' => 'required|string|max:128']);
@@ -280,11 +325,13 @@ class SpeakController extends Controller
 
     public function media(Request $r, int $card, string $type)
     {
-        $user = $this->actor($r);
+        $user = $r->user() ? $this->actor($r) : null;
         abort_unless(in_array($type, ['image', 'audio'], true), 404);
         $item = DB::table('cards')->find($card);
         abort_unless($item && $item->$type, 404);
-        if ($user->role !== 'admin') {
+        if (!$user) {
+            abort_unless(!$item->child_id && $item->status === 'approved', 404);
+        } elseif ($user->role !== 'admin') {
             if ($item->child_id) {
                 $this->child($r, $item->child_id);
             }

@@ -8,6 +8,10 @@ Route::view('/admin', 'speak');
 Route::prefix('api')->middleware('cache.headers:private;no_store')->group(function () {
     Route::get('session', fn () => ['token' => csrf_token()]);
     Route::post('login', [Speak::class, 'login'])->middleware('throttle:8,1');
+    Route::post('register', [Speak::class, 'register'])->middleware('throttle:5,1');
+    Route::get('public/workspace', [Speak::class, 'publicWorkspace']);
+    Route::post('public/lessons/{lesson}/attempts', [Speak::class, 'publicAttempt'])->middleware('throttle:60,1');
+    Route::get('cards/{card}/media/{type}', [Speak::class, 'media']);
     Route::middleware('auth')->group(function () {
         Route::post('logout', [Speak::class, 'logout']);
         Route::get('workspace', [Speak::class, 'workspace']);
@@ -24,7 +28,6 @@ Route::prefix('api')->middleware('cache.headers:private;no_store')->group(functi
         Route::put('children/{child}/favorites/{card}', [Speak::class, 'favorite']);
         Route::post('cards', [Speak::class, 'saveCard']);
         Route::post('cards/{card}', [Speak::class, 'saveCard']);
-        Route::get('cards/{card}/media/{type}', [Speak::class, 'media']);
         Route::get('admin', [Speak::class, 'admin']);
         Route::patch('admin/cards/{card}', [Speak::class, 'review']);
         Route::post('admin/categories', [Speak::class, 'category']);

@@ -1,5 +1,5 @@
 import {useEffect,useState,useRef} from 'react';
-import {api,fields,Metric} from './app.jsx';
+import {api,fields,Metric} from './shared';
 
 export function Board({data,profile,child,run,load,busy}){
     const [group,setGroup] = useState('all'), [sentence,setSentence] = useState([]), [voice,setVoice] = useState(''), [stars,setStars] = useState(false);

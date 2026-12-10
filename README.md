@@ -43,6 +43,16 @@ DB_PASSWORD="mat-khau-MySQL-cua-ban"
 
 Chạy `php artisan config:clear`, sau đó `php artisan migrate --seed` cho demo cục bộ, hoặc `php artisan migrate --force` khi triển khai thực tế. Migration tạo bảng trong cơ sở dữ liệu đang cấu hình. Lệnh này không sao chép dữ liệu SQLite qua MySQL.
 
+## Client dùng ngay, tài khoản là tùy chọn
+
+Vào `/` để sử dụng bảng giao tiếp, ghép/phát câu, yêu thích, lịch, luyện tập, tiến bộ và quản lý hồ sơ trên thiết bị, không cần đăng nhập. Khách chỉ tải danh mục/thẻ chung đã duyệt và bài tập đã xuất bản. Hồ sơ, thẻ chữ/biểu tượng, yêu thích, lịch và tiến bộ của khách lưu trong localStorage của trình duyệt; không gửi tên hồ sơ hay nội dung câu lên server. Kiểm tra đáp án bài công khai qua API không ghi hoạt động vào hồ sơ server.
+
+Xóa dữ liệu trình duyệt sẽ mất dữ liệu khách; các trình duyệt/thiết bị không tự đồng bộ. Không có bước tự nhập dữ liệu khách khi tạo tài khoản. Khi không được phép lưu trên trình duyệt, thao tác lưu sẽ báo lỗi thay vì báo thành công.
+
+Nút **Tạo tài khoản** cho phép người lớn tự đăng ký vai trò phụ huynh hoặc giáo viên, mật khẩu tối thiểu 12 ký tự và nhập lại mật khẩu. Không tự cấp quyền admin/trẻ hoặc quyền đọc hồ sơ đã có. Đăng nhập để dùng hồ sơ server, tải ảnh/âm thanh, gửi thẻ duyệt và chia sẻ quyền giáo viên. Thẻ khách trên thiết bị không phải thẻ đã được admin duyệt. Khách vẫn dùng đầy đủ thẻ chung có ảnh/âm thanh đã duyệt.
+
+Trang `/admin` giữ đăng nhập và API kiểm tra quyền riêng, không có nút truy cập từ client. Thay đổi này không cần migration mới. Khi cập nhật VPS, giữ .env/APP_KEY/database/media; pull code và build Vite, clear cache Laravel rồi restart app. Không chạy lại seed nếu database đã có dữ liệu.
+
 ## Tài khoản demo
 
 ### Khởi tạo demo trên VPS (database trống)
