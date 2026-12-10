@@ -14,12 +14,23 @@ class DatabaseSeeder extends Seeder
             throw new \RuntimeException('Dữ liệu demo chỉ dùng trong môi trường local hoặc testing.');
         }
 
-        DB::transaction(function () {
+        $this->seedDemo(array_fill_keys(['admin', 'parent', 'teacher', 'child'], 'MayNoi2026!'));
+    }
+
+    public function seedDemo(array $passwords): void
+    {
+        foreach (['admin', 'parent', 'teacher', 'child'] as $role) {
+            if (!isset($passwords[$role]) || strlen($passwords[$role]) < 10) {
+                throw new \InvalidArgumentException('Mật khẩu seeding không hợp lệ.');
+            }
+        }
+
+        DB::transaction(function () use ($passwords) {
             $users = [];
             foreach (['admin' => 'Quản trị demo', 'parent' => 'Phụ huynh demo', 'teacher' => 'Giáo viên demo', 'child' => 'Bạn Mây'] as $role => $name) {
                 $email = "$role@speakwithme.test";
                 $users[$role] = DB::table('users')->where('email', $email)->value('id')
-                    ?? DB::table('users')->insertGetId(['email' => $email, 'name' => $name, 'role' => $role, 'password' => Hash::make('MayNoi2026!')]);
+                    ?? DB::table('users')->insertGetId(['email' => $email, 'name' => $name, 'role' => $role, 'password' => Hash::make($passwords[$role])]);
             }
             if (DB::table('categories')->exists()) {
                 return;

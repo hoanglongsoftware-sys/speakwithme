@@ -1,7 +1,8 @@
-import {useEffect,useState} from 'react';
+import {lazy,Suspense,useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Board,Schedule,Practice,Progress} from './child';
-import {Manage,Admin} from './manage';
+const Manage = lazy(() => import('./manage').then(module => ({default:module.Manage})));
+const Admin = lazy(() => import('./manage').then(module => ({default:module.Admin})));
 import './style.css';
 
 let token = document.querySelector('meta[name="csrf-token"]').content;
@@ -62,7 +63,7 @@ function App(){
                 <label>Email<input name="email" type="email" autoComplete="username" required/></label>
                 <label>Mật khẩu<input name="password" type="password" autoComplete="current-password" required/></label>
                 <button className="primary" disabled={busy}>Đăng nhập</button>
-            </form><a href={admin ? '/' : '/admin'}>{admin ? 'Về trang giao tiếp' : 'Trang quản trị'}</a>
+            </form>{admin && <a href="/">Về trang giao tiếp</a>}
         </section>
     </main>;
 
@@ -76,14 +77,15 @@ function App(){
         <header><div className="top"><Brand/><div className="actions"><span>{data.user.name} · {roles[role]}</span>
             <button disabled={busy} onClick={() => run(async () => {await api('logout','POST');setData(null);setChild('');setPage('board');})}>Đăng xuất</button>
         </div></div></header>
-        {!admin && role !== 'admin' && <nav className="nav" aria-label="Chức năng">
-            {tabs.map(([id,label]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => {setPage(id);setNotice({});}}>{label}</button>)}
+        {!admin && <nav className="nav" aria-label="Chức năng">
+            {tabs.map(([id,label]) => <button key={id} disabled={busy} aria-current={page === id ? 'page' : undefined} onClick={() => {setPage(id);setNotice({});}}>{label}</button>)}
             {!!data.children.length && <label className="profile">Hồ sơ<select value={child} disabled={busy} onChange={event => {const id = event.target.value;run(() => load(id));}}>{data.children.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
         </nav>}
         <main id="main" tabIndex="-1">{feedback}
-            {admin ? (data.admin ? <Admin {...props}/> : <p>Bạn cần tài khoản quản trị. <a href="/">Về trang giao tiếp</a></p>)
-            : role === 'admin' ? <a className="button primary" href="/admin">Mở trang quản trị</a>
-            : child || ['board','manage'].includes(page) ? <Page key={child+page} {...props}/> : <p>Chọn hoặc tạo hồ sơ trẻ để tiếp tục.</p>}
+            <Suspense fallback={<p role="status">Đang tải chức năng…</p>}>
+                {admin ? (data.admin ? <Admin {...props}/> : <p>Bạn cần tài khoản quản trị. <a href="/">Về trang giao tiếp</a></p>)
+                : child || ['board','manage'].includes(page) ? <Page key={child+page} {...props}/> : <p>Chọn hoặc tạo hồ sơ trẻ để tiếp tục.</p>}
+            </Suspense>
         </main></>;
 }
 createRoot(document.querySelector('#app')).render(<App/>);
